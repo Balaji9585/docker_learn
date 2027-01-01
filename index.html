@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XOXO Game</title>
+<style>
+  :root { --bg:#eef3fb; --ink:#17213a; --line:#17213a; --x:#d6336c; --o:#1c7ed6; --win:#ffe066; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141a2b; --ink:#eef1f8; --line:#8f9bb8; --x:#ff7aa8; --o:#74c0fc; --win:#5c4d0a; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { min-height: 100vh; display: grid; place-items: center; padding: 20px;
+    background: var(--bg); color: var(--ink); font-family: "Trebuchet MS", system-ui, sans-serif; }
+  main { width: min(100%, 360px); text-align: center; }
+  h1 { font-size: 2.5rem; margin-bottom: 12px; }
+  button { font: inherit; color: inherit; background: transparent; cursor: pointer; }
+  button:focus-visible, select:focus-visible { outline: 3px solid var(--o); outline-offset: 2px; }
+  select { font: inherit; padding: 6px; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 6px; }
+  #status { font-size: 1.25rem; margin: 16px 0; min-height: 1.5em; }
+  #board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--line); }
+  .cell { aspect-ratio: 1; background: var(--bg); border: 0; font-size: 4rem; font-weight: bold; }
+  .cell.X { color: var(--x); }
+  .cell.O { color: var(--o); }
+  .cell.win { background: var(--win); }
+  .scores { display: flex; justify-content: space-between; margin: 16px 0; }
+  .actions button { border: 2px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 0 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>XOXO</h1>
+  <label>Play against
+    <select id="mode">
+      <option value="friend">a friend</option>
+      <option value="computer">the computer</option>
+    </select>
+  </label>
+  <p id="status" aria-live="polite"></p>
+  <div id="board"></div>
+  <div class="scores">
+    <span>X wins: <b id="sx">0</b></span>
+    <span>Draws: <b id="sd">0</b></span>
+    <span>O wins: <b id="so">0</b></span>
+  </div>
+  <div class="actions">
+    <button id="again">New round</button>
+    <button id="reset">Reset scores</button>
+  </div>
+</main>
+
+<script>
+  const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const $ = id => document.getElementById(id);
+  let board, turn, over, timer;
+  let scores = { X: 0, O: 0, D: 0 };
+
+  const cells = Array.from({ length: 9 }, (_, i) => {
+    const b = document.createElement("button");
+    b.addEventListener("click", () => {
+      const computerTurn = $("mode").value === "computer" && turn === "O";
+      if (!computerTurn) play(i);
+    });
+    $("board").appendChild(b);
+    return b;
+  });
+
+  function newRound() {
+    clearTimeout(timer);
+    board = Array(9).fill("");
+    turn = "X";
+    over = false;
+    cells.forEach((c, i) => {
+      c.textContent = "";
+      c.className = "cell";
+      c.setAttribute("aria-label", "Square " + (i + 1) + ", empty");
+    });
+    $("status").textContent = "X’s turn";
+  }
+
+  function play(i) {
+    if (over || board[i]) return;
+    board[i] = turn;
+    cells[i].textContent = turn;
+    cells[i].classList.add(turn);
+    cells[i].setAttribute("aria-label", "Square " + (i + 1) + ", " + turn);
+
+    const line = LINES.find(l => l.every(n => board[n] === turn));
+    if (line) {
+      line.forEach(n => cells[n].classList.add("win"));
+      return finish(turn, turn + " wins!");
+    }
+    if (board.every(Boolean)) return finish("D", "It’s a draw!");
+
+    turn = turn === "X" ? "O" : "X";
+    $("status").textContent = turn + "’s turn";
+    if ($("mode").value === "computer" && turn === "O") {
+      timer = setTimeout(() => play(computerMove()), 400);
+    }
+  }
+
+  // Win if possible, else block, else centre, corner, side
+  function computerMove() {
+    for (const mark of ["O", "X"]) {
+      for (const l of LINES) {
+        const empty = l.filter(n => !board[n]);
+        if (empty.length === 1 && l.filter(n => board[n] === mark).length === 2) return empty[0];
+      }
+    }
+    if (!board[4]) return 4;
+    const pick = list => {
+      const free = list.filter(n => !board[n]);
+      return free[Math.floor(Math.random() * free.length)];
+    };
+    return pick([0, 2, 6, 8]) ?? pick([1, 3, 5, 7]);
+  }
+
+  function finish(winner, message) {
+    over = true;
+    scores[winner]++;
+    $("status").textContent = message;
+    showScores();
+  }
+
+  function showScores() {
+    $("sx").textContent = scores.X;
+    $("so").textContent = scores.O;
+    $("sd").textContent = scores.D;
+  }
+
+  function resetAll() {
+    scores = { X: 0, O: 0, D: 0 };
+    showScores();
+    newRound();
+  }
+
+  $("again").addEventListener("click", newRound);
+  $("reset").addEventListener("click", resetAll);
+  $("mode").addEventListener("change", resetAll);
+  newRound();
+</script>
+</body>
+</html>
